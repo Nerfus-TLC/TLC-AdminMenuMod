@@ -51,6 +51,10 @@
         menuscan labels     same walk, plus the text on every button.
         menuscan config 7   safe properties of button 7 from the last listing.
         menuscan raw 0 10   the old FindAllOf route, bounded, for bisecting v2's crash.
+        menuscan items [x]  the game's dynamic lists (Items, Patterns, Paints...): text and
+                            asset name of every entry, optionally only lines containing x.
+                            Open the page in the menu first, it is filled on demand.
+        menuscan jmap       write the jmap reflection dump, same as CTRL + Numpad 5.
 
     Commands can be repeated without restarting the game. Only code changes need a
     restart, because hot reload is off.
@@ -318,6 +322,71 @@ local function readConfig(index)
     say("  SpawnActorClass  not read on purpose - a SoftClassProperty read crashes UE4SS")
 end
 
+--[[ The game's own dynamic lists -------------------------------------------------------
+
+    Items, Patterns, Paints and the like are filled with BP_VoyageCheat_MenuButton_Widget_C
+    when their page is opened. The walk above stops at the cheat buttons and does not label
+    these, so they get their own listing here.
+
+    Text and AssetName are StrProperty, Amount and Index are IntProperty: all safe. The
+    Item field is a SoftObjectProperty and is deliberately NOT read.
+--]]
+local MENU_BUTTON_CLASS = "BP_VoyageCheat_MenuButton_Widget_C"
+
+local function plain(value)
+    if value == nil then
+        return ""
+    end
+    if type(value) == "string" or type(value) == "number" or type(value) == "boolean" then
+        return tostring(value)
+    end
+    local converted
+    if pcall(function() converted = value:ToString() end) and converted ~= nil then
+        return tostring(converted)
+    end
+    return tostring(value)
+end
+
+local function listMenuItems(filter)
+    if not isValid(state.widget) then
+        say("no live admin widget - press F1 and open the page first")
+        return
+    end
+    local adminTag = tailOf(nameOf(state.widget, "adminWidget"))
+    mark("FindAllOf(" .. MENU_BUTTON_CLASS .. ")")
+    local all = FindAllOf(MENU_BUTTON_CLASS) or {}
+    say(string.format("FindAllOf(%s): %d objects, archetypes included", MENU_BUTTON_CLASS, #all))
+
+    local needle = filter and filter:lower() or nil
+    local perPanel, order, shown, live = {}, {}, 0, 0
+    for i, w in ipairs(all) do
+        local tag = "mb" .. i
+        local full = nameOf(w, tag)
+        if full:find("/Engine/Transient", 1, true) and full:find(adminTag, 1, true) then
+            live = live + 1
+            local parent = safe(tag .. ".GetParent", function() return w:GetParent() end)
+            local panel = isValid(parent) and tailOf(nameOf(parent, tag .. ".parent")) or "?"
+            local text = plain(probe(tag .. ".Text", function() return w.Text end))
+            local asset = plain(probe(tag .. ".AssetName", function() return w.AssetName end))
+            local amount = plain(probe(tag .. ".Amount", function() return w.Amount end))
+            if perPanel[panel] == nil then
+                perPanel[panel] = 0
+                order[#order + 1] = panel
+            end
+            perPanel[panel] = perPanel[panel] + 1
+            local line = string.format("[item] %-28s | %-40s | %s | x%s", panel, text, asset, amount)
+            if needle == nil or line:lower():find(needle, 1, true) then
+                say(line)
+                shown = shown + 1
+            end
+        end
+    end
+    say(string.format("%d live list buttons, %d shown", live, shown))
+    for _, panel in ipairs(order) do
+        say(string.format("   %-40s %d", panel, perPanel[panel]))
+    end
+end
+
 -- The old route, kept only so v2's crash can be bisected if that is ever needed.
 -- Bounded on purpose: 'menuscan raw 0 10' touches ten objects and no more.
 local function rawScan(startIndex, count)
@@ -355,6 +424,24 @@ RegisterConsoleCommandHandler("menuscan", function(FullCommand, Parameters, Ar)
         if mode == "class" then
             say("'menuscan class' is gone. Reading SpawnActorClass crashes the game -")
             say("UE4SS cannot touch a SoftClassProperty in this build. Use 'menuscan config N'.")
+            return
+        end
+
+        if mode == "items" then
+            listMenuItems(Parameters[2] and tostring(Parameters[2]) or nil)
+            return
+        end
+
+        -- Same as the Keybinds mod's CTRL + Numpad 5, which does nothing with NumLock off.
+        if mode == "jmap" then
+            if type(DumpJMAP) ~= "function" then
+                say("DumpJMAP is not available in this UE4SS build")
+                return
+            end
+            say("writing the jmap dump to the ue4ss folder - the game may stall for a while")
+            mark("DumpJMAP")
+            DumpJMAP()
+            say("jmap dump done")
             return
         end
 
