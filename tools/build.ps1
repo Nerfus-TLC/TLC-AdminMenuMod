@@ -32,7 +32,7 @@
 #>
 
 param(
-    [string]$Version = "1.1.1",
+    [string]$Version = "1.2.0",
     [string]$UE4SS = ""
 )
 
@@ -44,7 +44,7 @@ $dist = Join-Path $root "dist"
 $staging = Join-Path $root ".staging"
 
 # The files that run on a player's machine. Everything else in Scripts/ is a tool.
-$runtime = @("main.lua", "state.lua", "inject.lua", "catalog.lua", "weatherreset.lua")
+$runtime = @("main.lua", "state.lua", "inject.lua", "catalog.lua", "weatherreset.lua", "search.lua", "items.lua")
 $docs = @("README.md", "LICENSE", "CHANGELOG.md")
 
 if (-not (Test-Path $source)) {

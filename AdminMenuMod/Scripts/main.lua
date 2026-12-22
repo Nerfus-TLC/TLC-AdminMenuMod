@@ -34,8 +34,9 @@
       failure is swallowed the player is left stuck in UI mode with a dead ESC key. That
       is why every call here logs its error and why CTRL + F1 exists.
 
-    The extra buttons live in inject.lua. Bulk Battery is built in catalog.lua, and the
-    weather reset is in weatherreset.lua.
+    The extra buttons live in inject.lua. Bulk Battery and Fill Station are built in
+    catalog.lua, the weather reset is in weatherreset.lua, the search box is in
+    search.lua, and the extra items on the Items page are in items.lua.
 --]]
 
 local UEHelpers = require("UEHelpers")
@@ -55,6 +56,13 @@ local inject = require("inject")
 
 local function log(msg)
     print("[AdminMenu] " .. msg .. "\n")
+end
+
+-- Optional, like the weather module: the menu must open even if this file is broken.
+local searchOk, search = pcall(require, "search")
+if not searchOk then
+    log("search unavailable: " .. tostring(search))
+    search = nil
 end
 
 -- Calls fn and LOGS any error. Never swallow silently: that is exactly what hid the
@@ -182,6 +190,9 @@ local function openMenu(pc)
     -- The menu is built fresh on every open, so the extra buttons have to be put back
     -- each time. A failure here must never stop the menu from working.
     try("inject buttons", function() inject.apply(pc) end)
+    if search ~= nil then
+        try("search", function() search.start(pc) end)
+    end
 
     log("opened")
 end
@@ -220,12 +231,15 @@ local function panicRestore()
 end
 
 if IsKeyBindRegistered ~= nil and IsKeyBindRegistered(TOGGLE_KEY, NO_MODIFIERS) then
-    log("F1 is already bound by another mod - change TOGGLE_KEY in main.lua")
+    log("F1 is already bound by another mod - the menu has no key. Change TOGGLE_KEY in main.lua")
 else
     RegisterKeyBindAsync(TOGGLE_KEY, NO_MODIFIERS, toggleMenu)
-    RegisterKeyBindAsync(PANIC_KEY, PANIC_MODIFIERS, panicRestore)
-    log("loaded - F1 opens the menu, CTRL + F1 is the input panic key")
+    log("loaded - F1 opens the menu")
 end
+
+-- Registered on its own, so another mod holding F1 never takes the panic key with it.
+RegisterKeyBindAsync(PANIC_KEY, PANIC_MODIFIERS, panicRestore)
+log("CTRL + F1 is the input panic key")
 
 -- Developer tools: menuscan (menu.lua), craftlist / craftdata (craft.lua), patterns
 -- (patterns.lua) and weatherscan (weather.lua). They are

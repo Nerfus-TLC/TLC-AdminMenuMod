@@ -2,6 +2,7 @@
     inject.lua - puts real buttons into the game's own cheat menu:
 
         Bulk Battery               Cheats -> Spawn/Craft -> Storage Modules
+        Fill Station               the same page
         Reset Weather to Default   at the bottom of the Weather page
 
     This is the whole user interface. The mod has no console commands: everything it
@@ -47,8 +48,7 @@
     property code that faults.
 
     The building itself lives in catalog.lua and takes the game's own route: put a
-    BP_Module_Crafter down at GetGroundSpawnLocation and let it do the rest. The button
-    object is handed over for exactly that reason - it is what knows where the ground is.
+    BP_Module_Crafter down in front of the player and let it do the rest.
 
     Everything a click needs is prepared while the menu opens - the classes are resolved
     up front by catalog.preload. A synchronous package load from inside a click froze the
@@ -104,9 +104,7 @@ for _, entry in ipairs(catalog.ADDITIONS) do
     TARGETS[#TARGETS + 1] = {
         panel = "Spawn_ResourceContainer_Submenu",
         label = entry[1],
-        -- The button goes along because it is what knows where the ground is:
-        -- GetGroundSpawnLocation lives on it, and that is where the crafter goes.
-        action = function(button) return catalog.craft(entry, button) end,
+        action = function() return catalog.craft(entry) end,
     }
 end
 if weatherreset ~= nil then
@@ -523,6 +521,10 @@ local function injectPanel(pc, lib, cls, name, targets, boxes)
     log(string.format("added %d buttons to %s", added, name))
     return added
 end
+
+-- For search.lua, whose result buttons should look like the rest.
+M.findTemplate = findTemplate
+M.makeButton = makeButton
 
 -- Called after the admin menu has been opened and added to the viewport. The menu is
 -- rebuilt from scratch on every open, so this runs every time. A panel that fails is

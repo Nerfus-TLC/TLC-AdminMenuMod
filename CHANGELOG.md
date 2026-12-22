@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+
+* **Search every cheat at once.** A search box at the top of the Cheats page looks through
+  the pages under it: items, parts, materials, weapons, modules, weather and the rest. Type
+  two letters or more and the results replace the page buttons; clear the box to get them
+  back. Clicking a result does exactly what the real button does. Buttons that crash the
+  game, erase a save or manage saves are never offered as results, and the individual
+  patterns on the Patterns page are not searched.
+* **Seven items the menu's Items page is missing:** ONi Gigagen, Petagen, FLO EH-15 Electric
+  Heater, Antlers, Blinking hat, Green hat and Red hat. They have a green background.
+* **Fill Station**, next to Bulk Battery on the Storage Modules page.
+* Bulk Battery and Fill Station are now built three metres in front of you. When something
+  was in the way they could be built right on top of you and leave you stuck inside.
+* CTRL + F1 is registered even when another mod has taken F1. Before, losing F1 meant losing
+  the panic key too.
+* The search box and the seven items need UE4SS v4.0.0 or newer. On an older build they are
+  left out and everything else works as before.
+* Tested on Update 8.0 "Project Crossing" (build 0.12.0.656598) with UE4SS v4.0.0.
+
 ## 1.1.1 - 2026-11-27
 
 * The *with UE4SS* archive now ships **UE4SS v4.0.0**, the first stable UE4SS release that

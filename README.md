@@ -1,21 +1,21 @@
 # Admin Menu Mod
 
-Opens The Last Caretaker's own built-in admin menu with **F1**, adds the Bulk Battery
-button the menu is missing, and adds a button that puts the game's own weather back after
-the menu's Weather page has changed it.
+Opens The Last Caretaker's own built-in admin menu with **F1**, adds a search box that
+finds any cheat in it, and fills in buttons and items the menu is missing. It also adds a
+button that puts the game's own weather back after the menu's Weather page has changed it.
 
-**Works on Update 7 "Code Connection"** (tested on beta build 0.11.0.655503, Unreal Engine 5.8)
-and on Update 6 "The Jump" (release build 0.10.0.653173). The mod is plain Lua and ships no
-cooked assets, so an engine update does not take it down. Since Update 7 the game shows a
-"Mods detected" notice the first time each new game build starts with UE4SS installed -
-select OK to play with mods. It remembers the answer until the next game update.
+**Works on Update 8.0 "Project Crossing"** (tested on build 0.12.0.656598, Unreal Engine
+5.8). The mod is plain Lua and ships no cooked assets, so an engine update does not take it
+down. Since Update 7 the game shows a "Mods detected" notice the first time each new game
+build starts with UE4SS installed - select OK to play with mods. It remembers the answer
+until the next game update.
 
 The game already contains a full admin panel. It just has no key bound to it. This mod
-binds one, and fills in a button the developers left out.
+binds one, and fills in what the developers left out.
 
 > **Not included yet:** the 2026-08-31 patch added three bulk containers and the cheat
 > menu got buttons for none of them. Only Bulk Battery can be added without risking the
-> game — see [Why only Bulk Battery](#why-only-bulk-battery). Bulk Petrol Tank and Bulk
+> game — see [Why not the bulk tanks](#why-not-the-bulk-tanks). Bulk Petrol Tank and Bulk
 > Diesel Tank are deliberately left out until the game makes them reachable.
 
 ## Download
@@ -41,14 +41,34 @@ and the place for comments, endorsements and update notifications.
   closing the menu in between. The camera stays still until the menu closes.
 * **CTRL + F1** is a panic key. It hands input back to the game whatever state the menu
   is in, so a stuck menu never means killing the game.
-* Adds **Bulk Battery** to *Cheats → Spawn/Craft → Storage Modules*. It looks like the
-  buttons the game ships, because its appearance is copied from a neighbouring button at
-  runtime, and it builds the battery through the game's own crafter - build animation,
-  correct placement, correct starting charge.
+* **Search every cheat at once**, from a box at the top of the *Cheats* page. See
+  [Searching the menu](#searching-the-menu).
+* Adds **Bulk Battery** and **Fill Station** to *Cheats → Spawn/Craft → Storage Modules*.
+  They look like the buttons the game ships, because their appearance is copied from a
+  neighbouring button at runtime, and they build through the game's own crafter - build
+  animation, correct starting charge - three metres in front of you.
+* Adds **seven items the Items page is missing**: ONi Gigagen, Petagen, FLO EH-15 Electric
+  Heater, Antlers, Blinking hat, Green hat and Red hat. They have a green background and
+  work like every other item there: hats go into your inventory, modules drop in beside you.
 * Adds **Reset Weather to Default** at the bottom of the menu's *Weather* page. See
   [Weather stuck after using the admin menu](#weather-stuck-after-using-the-admin-menu).
 
 Everything is in the menu. The mod adds no console commands.
+
+## Searching the menu
+
+The Cheats page has more than a thousand buttons spread over dozens of pages. Type two
+letters or more in the box at the top of the left column and the matching buttons take the
+place of the page buttons, each with the page it comes from: *Bulk Battery (Storage)*.
+Clicking a result does exactly what the real button does. Clear the box to get the page
+buttons back.
+
+* Up to 30 results are shown. If there are more, the last line says how many - keep typing.
+* *Trigger Crash*, *Erase save* and the save management buttons are never offered.
+* The individual patterns on the *Patterns* page are not searched, because the game only
+  lists one type at a time.
+* The game's own item list holds many entries with the same name. They are the game's, not
+  duplicates made by the search.
 
 ## Weather stuck after using the admin menu
 
@@ -76,7 +96,7 @@ This mod is plain Lua. It ships no game content and no compiled assets. It asks 
 to open a widget the game already has, and to build an item the game already knows how to
 build, so an engine bump does not break it.
 
-## Why only Bulk Battery
+## Why not the bulk tanks
 
 The 2026-08-31 patch added three bulk storage containers, and the cheat menu got buttons
 for none of them. Only one of the three can be added honestly.
@@ -99,7 +119,8 @@ official **UE4SS v4.0.0** release unmodified, so with that one there is nothing 
 With the mod-only archive, install UE4SS yourself first: the stable **v4.0.0** release or
 newer from [RE-UE4SS releases](https://github.com/UE4SS-RE/RE-UE4SS/releases). v4.0.0 is
 the first stable release that knows Unreal Engine 5.8 - the older stable v3.0.1 does not.
-The experimental build `24b12662` that versions 1.0.0 to 1.1.0 shipped with works too; it
+The search box and the seven extra items need v4.0.0. On the experimental build `24b12662`
+that versions 1.0.0 to 1.1.0 shipped with, they are left out and the rest works. That build
 reports itself as `v3.0.1 Beta #0` in `UE4SS.log`, the same version number as the old
 stable release, so go by the commit and the asset date, not the version string.
 
@@ -166,7 +187,8 @@ Steam Deck or Proton, set the game's launch options to
 ## If F1 is taken
 
 If another mod has already bound F1, this mod does not take the key. `UE4SS.log` says so,
-and `TOGGLE_KEY` at the top of `main.lua` is where to pick another one.
+and `TOGGLE_KEY` at the top of `main.lua` is where to pick another one. CTRL + F1 is
+registered either way.
 
 ## Reporting a problem
 
@@ -193,7 +215,8 @@ They are worth keeping. If a patch renames the menu panel this mod injects into,
 
 `tools/` also holds `luacheck.py`, which checks the Lua for syntax errors and for local
 functions used before they are declared, `test_weatherreset.py`, which runs the weather
-reset against stand-in objects without the game, and `jmap.py`, which reads objects out
+reset against stand-in objects without the game, `test_search.py`, which does the same for
+the search, and `jmap.py`, which reads objects out
 of a UE4SS reflection dump.
 
 ## Licence

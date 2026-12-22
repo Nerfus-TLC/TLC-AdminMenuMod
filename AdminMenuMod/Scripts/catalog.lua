@@ -1,8 +1,9 @@
 --[[
     catalog.lua - what the mod adds to the menu, and how it gets built.
 
-    The mod adds one button: Bulk Battery. The game already has the recipe for it and
-    simply never got a cheat button, so the button is all that was missing.
+    The mod adds two buttons: Bulk Battery and Fill Station. The game already has the
+    recipes and simply never got cheat buttons for them, so the buttons are all that was
+    missing.
 
     How it builds things
     --------------------
@@ -29,9 +30,9 @@
     which proves StartCrafting resolves by name, and means a patch can renumber the enum
     without this mod quietly building the wrong thing.
 
-    Why only one button
-    -------------------
-    The same patch added Bulk Petrol Tank and Bulk Diesel Tank. Neither is in the enum
+    Why not the bulk tanks
+    ----------------------
+    The patch that added Bulk Battery also added Bulk Petrol Tank and Bulk Diesel Tank. Neither is in the enum
     (66 entries) or in the recipe array (57), and no VoyageItem asset for them is
     reachable. The only way to place those is the raw actor spawn described above, and a
     mod that can crash the game is worse than a mod that does less. They are left out
@@ -40,13 +41,8 @@
     Signatures, all read from a JMAP dump of the running game:
 
         KismetNodeHelperLibrary:GetEnumeratorUserFriendlyName(Enum, Value) -> FString
-        BP_VoyageCheat_Button:GetGroundSpawnLocation(
-            Distance, TraceComplex, out Location, out Rotation)   four, out params included
         KismetMathLibrary:Conv_DoubleToVector(InDouble)            -> Vector
-        KismetMathLibrary:MakeRotator(Roll, pitch, Yaw)            -> Rotator
         KismetMathLibrary:MakeTransform(Location, Rotation, Scale) -> Transform
-        KismetMathLibrary:Multiply_VectorVector(A, B)              -> Vector
-        KismetMathLibrary:Add_VectorVector(A, B)                   -> Vector
         Controller:K2_GetPawn()                                    -> Pawn
         Actor:K2_GetActorLocation() / K2_GetActorRotation() / GetActorForwardVector()
         GameplayStatics:BeginDeferredActorSpawnFromClass(
@@ -67,7 +63,7 @@ local NODE_HELPER_CDO = "/Script/Engine.Default__KismetNodeHelperLibrary"
 local CDO_KISMET = "/Script/Engine.Default__KismetMathLibrary"
 local CDO_GAMEPLAY = "/Script/Engine.Default__GameplayStatics"
 
--- How far in front of the player the ground trace reaches, in centimetres.
+-- How far in front of the player things are built, in centimetres.
 local SPAWN_DISTANCE = 300.0
 
 -- ESpawnActorCollisionHandlingMethod::AlwaysSpawn
@@ -83,6 +79,7 @@ local M = {}
 -- {button label, name of the recipe in the game's own craftable list}
 M.ADDITIONS = {
     { "Bulk Battery", "Large Battery" },
+    { "Fill Station", "Fill Station" },
 }
 
 local craftValues = {}
@@ -172,12 +169,12 @@ end
 
 --[[ Where to put the crafter ----------------------------------------------------------
 
-    GetGroundSpawnLocation gives the right spot horizontally but sits well above the
-    surface, so the point is lowered to the height the player stands at before use. The
-    measurements and the reasoning are with playerFeetZ and onSurface below.
+    SPAWN_DISTANCE straight ahead of the player, at the height the player stands at.
 
-    UE4SS wants EVERY parameter passed, out parameters included, or it refuses with
-    "UFunction expected 4 parameters, received 2". Hence the two placeholder structs.
+    The game's own answer, GetGroundSpawnLocation on the cheat button, is not used any
+    more. It looks for free space, moves closer each time something is in the way, and
+    ends up returning the player's own eyes. The module was then built around the player,
+    who got stuck inside it.
 --]]
 local function makeTransform(kismet, location, rotation)
     local scale = call("Conv_DoubleToVector(1)", function()
@@ -212,15 +209,10 @@ end
 
 --[[ The height of the surface the player is standing on -------------------------------
 
-    GetGroundSpawnLocation does not return the ground. It returns the point where the
-    game puts its CRAFTER, which sits about 164 cm above the surface - measured as
-    exactly 164 both on land and on the boat deck. The crafter builds the module where it
-    stands, so using that point unchanged leaves everything hanging in mid air.
-
-    The player is standing on the real surface a few metres away, so their capsule gives
-    the height. Not GetActorBounds on the pawn: that measures a box around every
-    colliding component, equipment included, and came out almost three metres wrong. The
-    capsule is the part that actually rests on the ground.
+    The crafter builds the module where it stands and lowers nothing, so it has to be put
+    on the surface itself. The capsule is the part of the player that rests on it. Not
+    GetActorBounds on the pawn: that measures a box around every colliding component,
+    equipment included, and came out almost three metres wrong.
 --]]
 local function playerFeetZ(pc)
     local pawn = playerPawn(pc)
@@ -251,61 +243,7 @@ local function playerFeetZ(pc)
     return z and (z - half) or nil
 end
 
--- Keeps where the trace landed, but drops it to the height the player is standing at.
-local function onSurface(kismet, pc, location)
-    local feetZ = playerFeetZ(pc)
-    if feetZ == nil then
-        return location
-    end
-
-    local x, y, z = axis(location, "X"), axis(location, "Y"), axis(location, "Z")
-    if x == nil or y == nil or z == nil then
-        return location
-    end
-
-    say(string.format("trace at %.0f, player stands on %.0f, lowering the crafter %.0f",
-        z, feetZ, feetZ - z))
-
-    return call("MakeVector", function() return kismet:MakeVector(x, y, feetZ) end) or location
-end
-
-local function groundTransform(kismet, pc, button)
-    if button == nil then
-        return nil
-    end
-
-    local outLocation = call("Conv_DoubleToVector(0)", function()
-        return kismet:Conv_DoubleToVector(0.0)
-    end)
-    local outRotation = call("MakeRotator(0,0,0)", function()
-        return kismet:MakeRotator(0.0, 0.0, 0.0)
-    end)
-    if outLocation == nil or outRotation == nil then
-        return nil
-    end
-
-    local location, rotation
-    step("GetGroundSpawnLocation")
-    local ok, err = pcall(function()
-        location, rotation =
-            button:GetGroundSpawnLocation(SPAWN_DISTANCE, false, outLocation, outRotation)
-    end)
-    if not ok then
-        say("  ! GetGroundSpawnLocation failed: " .. tostring(err))
-        return nil
-    end
-
-    -- Whether UE4SS returns out parameters or writes into the ones passed in differs
-    -- between builds, so both shapes are accepted.
-    location = location or outLocation
-    rotation = rotation or outRotation
-
-    return makeTransform(kismet, onSurface(kismet, pc, location), rotation)
-end
-
--- Fallback for when there is no button to ask. Puts the crafter in front of the player
--- at the player's own height.
-local function pawnTransform(kismet, pc)
+local function spawnTransform(kismet, pc)
     local pawn = playerPawn(pc)
     if pawn == nil then
         say("no pawn to place anything in front of")
@@ -319,25 +257,28 @@ local function pawnTransform(kismet, pc)
         return nil
     end
 
-    local reach = call("Conv_DoubleToVector(distance)", function()
-        return kismet:Conv_DoubleToVector(SPAWN_DISTANCE)
-    end)
-    if reach == nil then
-        return nil
-    end
-    local offset = call("Multiply_VectorVector", function()
-        return kismet:Multiply_VectorVector(forward, reach)
-    end)
-    if offset == nil then
-        return nil
-    end
-    local target = call("Add_VectorVector", function()
-        return kismet:Add_VectorVector(location, offset)
-    end)
-    if target == nil then
+    local x, y, z = axis(location, "X"), axis(location, "Y"), axis(location, "Z")
+    local fx, fy = axis(forward, "X"), axis(forward, "Y")
+    if x == nil or y == nil or z == nil or fx == nil or fy == nil then
+        say("could not read where the player is")
         return nil
     end
 
+    -- Only the horizontal direction counts, and at full length whatever the slope.
+    local length = math.sqrt(fx * fx + fy * fy)
+    if length < 0.01 then
+        say("the player has no horizontal direction")
+        return nil
+    end
+    local tx = x + fx / length * SPAWN_DISTANCE
+    local ty = y + fy / length * SPAWN_DISTANCE
+    local tz = playerFeetZ(pc) or z
+    say(string.format("player at %.0f %.0f %.0f, crafter at %.0f %.0f %.0f", x, y, z, tx, ty, tz))
+
+    local target = call("MakeVector", function() return kismet:MakeVector(tx, ty, tz) end)
+    if target == nil then
+        return nil
+    end
     return makeTransform(kismet, target, rotation)
 end
 
@@ -396,9 +337,8 @@ function M.preload()
     return isValid(crafterClass)
 end
 
--- Returns ok, message. `button` is the cheat button that was clicked: it is what knows
--- where the ground is. nil is accepted and falls back to the player's own position.
-function M.craft(entry, button)
+-- Returns ok, message.
+function M.craft(entry)
     local pc = UEHelpers.GetPlayerController()
     if not isValid(pc) then
         return false, "no PlayerController - load a save first"
@@ -417,7 +357,7 @@ function M.craft(entry, button)
         return false, "KismetMathLibrary not found"
     end
 
-    local transform = groundTransform(kismet, pc, button) or pawnTransform(kismet, pc)
+    local transform = spawnTransform(kismet, pc)
     if transform == nil then
         return false, "could not work out where to put " .. entry[1]
     end
